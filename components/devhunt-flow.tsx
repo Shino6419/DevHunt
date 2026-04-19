@@ -5,9 +5,11 @@ import {
   Pressable,
   SafeAreaView,
   ScrollView,
+  StyleProp,
   StyleSheet,
   Text,
   TextInput,
+  TextStyle,
   View,
 } from 'react-native';
 
@@ -19,9 +21,9 @@ const colors = {
   muted: '#64748B',
   placeholder: '#94A3B8',
   line: '#CBD5E1',
-  frame: '#475569',
   soft: '#E2E8F0',
   primary: '#2BB9F2',
+  primaryDark: '#0EA5E9',
   danger: '#FA0330',
   disabled: '#CBD5E1',
 };
@@ -38,14 +40,17 @@ type Route =
   | '/authentication/reset-password'
   | '/authentication/terms'
   | '/authentication/privacy'
-  | '/home'
   | '/job-seeker';
 
 function goTo(route: Route) {
   router.push(route);
 }
 
-function Screen({ children, tone = 'white' }: PropsWithChildren<{ tone?: 'white' | 'soft' }>) {
+function Screen({
+  children,
+  tone = 'white',
+  top = 'regular',
+}: PropsWithChildren<{ tone?: 'white' | 'soft'; top?: 'regular' | 'compact' | 'welcome' }>) {
   return (
     <SafeAreaView style={[styles.safeArea, tone === 'soft' && styles.softScreen]}>
       <ScrollView
@@ -53,20 +58,26 @@ function Screen({ children, tone = 'white' }: PropsWithChildren<{ tone?: 'white'
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         persistentScrollbar
-        scrollIndicatorInsets={{ right: 2 }}
-        showsVerticalScrollIndicator>
-        <View style={styles.phoneFrame}>{children}</View>
+        showsVerticalScrollIndicator={false}>
+        <View
+          style={[
+            styles.phoneFrame,
+            top === 'compact' && styles.phoneFrameCompact,
+            top === 'welcome' && styles.phoneFrameWelcome,
+          ]}>
+          {children}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Title({ children, style }: PropsWithChildren<{ style?: object }>) {
+function Title({ children, style }: PropsWithChildren<{ style?: StyleProp<TextStyle> }>) {
   return <Text style={[styles.title, style]}>{children}</Text>;
 }
 
-function Body({ children, center = false }: PropsWithChildren<{ center?: boolean }>) {
-  return <Text style={[styles.body, center && styles.centerText]}>{children}</Text>;
+function Subtitle({ children, center = false }: PropsWithChildren<{ center?: boolean }>) {
+  return <Text style={[styles.subtitle, center && styles.centerText]}>{children}</Text>;
 }
 
 function Button({
@@ -80,22 +91,7 @@ function Button({
   disabled?: boolean;
 }>) {
   const [active, setActive] = useState(false);
-
-  const buttonStyle = [
-    styles.button,
-    variant === 'danger' && styles.dangerButton,
-    variant === 'secondary' && styles.secondaryButton,
-    (variant === 'disabled' || disabled) && styles.disabledButton,
-    active && styles.buttonActive,
-    variant === 'danger' && active && styles.dangerButtonActive,
-    variant === 'secondary' && active && styles.secondaryButtonActive,
-  ];
-
-  const labelStyle = [
-    styles.buttonText,
-    (variant === 'secondary' || variant === 'disabled' || disabled) && styles.darkButtonText,
-    active && variant !== 'disabled' && styles.activeButtonText,
-  ];
+  const isDisabled = disabled || variant === 'disabled';
 
   function handlePress() {
     setActive(true);
@@ -110,8 +106,17 @@ function Button({
       accessibilityRole="button"
       disabled={disabled}
       onPress={handlePress}
-      style={({ pressed }) => [buttonStyle, pressed && !disabled && styles.pressed]}>
-      <Text style={labelStyle}>{children}</Text>
+      style={({ pressed }) => [
+        styles.button,
+        variant === 'danger' && styles.dangerButton,
+        variant === 'secondary' && styles.secondaryButton,
+        isDisabled && styles.disabledButton,
+        active && !isDisabled && styles.buttonActive,
+        pressed && !disabled && styles.pressed,
+      ]}>
+      <Text style={[styles.buttonText, (variant === 'secondary' || isDisabled) && styles.darkButtonText]}>
+        {children}
+      </Text>
     </Pressable>
   );
 }
@@ -138,13 +143,36 @@ function Field({
   );
 }
 
-function Card({ children, onPress }: PropsWithChildren<{ onPress?: () => void }>) {
+function RoleCard({
+  title,
+  body,
+  icon,
+  onPress,
+}: {
+  title: string;
+  body: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+}) {
+  const [selected, setSelected] = useState(false);
+
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      {children}
+      onPress={() => {
+        setSelected(true);
+        setTimeout(onPress, 140);
+      }}
+      style={({ pressed }) => [
+        styles.roleCard,
+        selected && styles.roleCardSelected,
+        pressed && styles.pressed,
+      ]}>
+      <View style={[styles.roleIcon, selected && styles.roleIconSelected]}>
+        <Ionicons color={selected ? colors.white : colors.primary} name={icon} size={26} />
+      </View>
+      <Text style={styles.cardTitle}>{title}</Text>
+      <Text style={styles.cardText}>{body}</Text>
     </Pressable>
   );
 }
@@ -153,55 +181,38 @@ function CheckRow({ label, onPress }: { label: string; onPress: () => void }) {
   const [checked, setChecked] = useState(false);
 
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      onPress={() => setChecked((value) => !value)}
-      style={styles.checkRow}>
-      <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-        {checked ? <Ionicons color={colors.white} name="checkmark" size={16} /> : null}
-      </View>
+    <View style={styles.checkRow}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        hitSlop={10}
+        onPress={() => setChecked((value) => !value)}
+        style={[styles.checkbox, checked && styles.checkboxChecked]}>
+        {checked ? <Ionicons color={colors.white} name="checkmark" size={14} /> : null}
+      </Pressable>
       <Pressable onPress={onPress} hitSlop={10}>
         <Text style={styles.checkLabel}>{label}</Text>
       </Pressable>
-    </Pressable>
+    </View>
   );
 }
 
 export function WelcomeScreen() {
   return (
-    <Screen tone="soft">
-      <View style={styles.logo}>
-        <Text style={styles.logoText}>Logo app</Text>
-      </View>
+    <Screen tone="soft" top="welcome">
+      <View style={styles.welcomeLayout}>
+        <View style={styles.logo}>
+          <Text style={styles.logoText}>Logo app</Text>
+        </View>
 
-      <Title style={styles.welcomeTitle}>Kết nối đúng việc làm{'\n'}Đúng người phù hợp</Title>
-      <Body center>
-        Khám phá cơ hội nghề nghiệp hoặc tìm ứng viên phù hợp trong một nền tảng duy nhất.
-      </Body>
+        <Title style={styles.welcomeTitle}>Kết nối đúng việc làm{'\n'}Đúng người phù hợp</Title>
+        <Subtitle center>
+          Khám phá cơ hội nghề nghiệp hoặc tìm ứng viên phù hợp trong một nền tảng duy nhất.
+        </Subtitle>
 
-      <View style={styles.welcomeButton}>
-        <Button onPress={() => goTo('/authentication/login')}>Bắt đầu</Button>
-      </View>
-    </Screen>
-  );
-}
-
-export function RoleScreen() {
-  return (
-    <Screen>
-      <Title>Bạn muốn sử dụng ứng dụng với vai trò nào?</Title>
-
-      <View style={styles.roleCards}>
-        <Card onPress={() => goTo('/authentication/terms')}>
-          <Text style={styles.cardTitle}>Người tìm việc</Text>
-          <Text style={styles.cardText}>Tìm việc phù hợp, lưu việc, ứng tuyển và theo dõi tiến trình.</Text>
-        </Card>
-
-        <Card onPress={() => goTo('/authentication/terms')}>
-          <Text style={styles.cardTitle}>Nhà tuyển dụng</Text>
-          <Text style={styles.cardText}>Đăng tin tuyển dụng, quản lý ứng viên và sàng lọc hồ sơ.</Text>
-        </Card>
+        <View style={styles.welcomeButton}>
+          <Button onPress={() => goTo('/authentication/login')}>Bắt đầu</Button>
+        </View>
       </View>
     </Screen>
   );
@@ -211,9 +222,9 @@ export function LoginScreen() {
   return (
     <Screen>
       <Title>Đăng nhập</Title>
-      <Text style={styles.subtitle}>Chào mừng bạn quay lại với DevHunt.</Text>
+      <Subtitle>Chào mừng bạn quay lại với DevHunt.</Subtitle>
 
-      <View style={styles.formLargeGap}>
+      <View style={styles.loginForm}>
         <Field label="Email" placeholder="Nhập email" />
         <Field label="Mật khẩu" placeholder="Nhập mật khẩu" secureTextEntry />
       </View>
@@ -242,15 +253,15 @@ export function RegisterScreen() {
       <Title>Tạo tài khoản</Title>
 
       <View style={styles.registerFields}>
-        <Field label="Họ và tên" />
-        <Field label="Email" />
-        <Field label="Mật khẩu" secureTextEntry />
-        <Field label="Xác nhận mật khẩu" secureTextEntry />
+        <Field label="Họ và tên" placeholder="Nhập họ và tên" />
+        <Field label="Email" placeholder="Nhập email" />
+        <Field label="Mật khẩu" placeholder="Nhập mật khẩu" secureTextEntry />
+        <Field label="Xác nhận mật khẩu" placeholder="Nhập lại mật khẩu" secureTextEntry />
       </View>
 
       <View style={styles.checks}>
         <CheckRow label="Điều khoản sử dụng" onPress={() => goTo('/authentication/terms')} />
-        <CheckRow label="Quyền và riêng tư" onPress={() => goTo('/authentication/privacy')} />
+        <CheckRow label="Quyền riêng tư" onPress={() => goTo('/authentication/privacy')} />
       </View>
 
       <Button variant="disabled" onPress={() => goTo('/authentication/role')}>
@@ -260,6 +271,29 @@ export function RegisterScreen() {
       <Pressable onPress={() => goTo('/authentication/login')} style={styles.bottomLink}>
         <Text style={styles.linkText}>Đã có tài khoản? Đăng nhập</Text>
       </Pressable>
+    </Screen>
+  );
+}
+
+export function RoleScreen() {
+  return (
+    <Screen>
+      <Title>Bạn muốn sử dụng ứng dụng với vai trò nào?</Title>
+
+      <View style={styles.roleCards}>
+        <RoleCard
+          body="Tìm việc phù hợp, lưu việc, ứng tuyển và theo dõi tiến trình."
+          icon="person-outline"
+          onPress={() => goTo('/authentication/terms')}
+          title="Người tìm việc"
+        />
+        <RoleCard
+          body="Đăng tin tuyển dụng, quản lý ứng viên và sàng lọc hồ sơ."
+          icon="business-outline"
+          onPress={() => goTo('/authentication/terms')}
+          title="Nhà tuyển dụng"
+        />
+      </View>
     </Screen>
   );
 }
@@ -286,13 +320,14 @@ export function SetupAccountScreen() {
       <Title>Thiết lập tài khoản</Title>
 
       <View style={styles.avatar}>
+        <Ionicons color={colors.placeholder} name="camera-outline" size={24} />
         <Text style={styles.avatarText}>IMG</Text>
       </View>
 
       <View style={styles.setupFields}>
-        <Field label="Số điện thoại" />
-        <Field label="Địa chỉ" />
-        <Field label="Ngày sinh" />
+        <Field label="Số điện thoại" placeholder="Nhập số điện thoại" />
+        <Field label="Địa chỉ" placeholder="Nhập địa chỉ" />
+        <Field label="Ngày sinh" placeholder="DD/MM/YYYY" />
       </View>
 
       <Button onPress={() => goTo('/job-seeker')}>Tiếp tục</Button>
@@ -332,8 +367,8 @@ export function ResetPasswordScreen() {
       <Title>Đặt lại mật khẩu</Title>
 
       <View style={styles.resetFields}>
-        <Field label="Mật khẩu mới" secureTextEntry />
-        <Field label="Xác nhận mật khẩu" secureTextEntry />
+        <Field label="Mật khẩu mới" placeholder="Nhập mật khẩu mới" secureTextEntry />
+        <Field label="Xác nhận mật khẩu" placeholder="Nhập lại mật khẩu" secureTextEntry />
       </View>
 
       <View style={styles.infoCard}>
@@ -356,9 +391,9 @@ export function TermsScreen() {
   ];
 
   return (
-    <Screen>
-      <Title>Điều khoản sử dụng</Title>
-      <Text style={styles.subtitle}>Vui lòng đọc trước khi tiếp tục.</Text>
+    <Screen top="compact">
+      <Title style={styles.compactTitle}>Điều khoản sử dụng</Title>
+      <Subtitle>Vui lòng đọc trước khi tiếp tục.</Subtitle>
 
       <View style={styles.termsBox}>
         {terms.map((term, index) => (
@@ -375,26 +410,36 @@ export function TermsScreen() {
 
 export function PrivacyScreen() {
   return (
-    <Screen>
-      <Title>Quyền riêng tư</Title>
+    <Screen top="compact">
+      <Title style={styles.compactTitle}>Quyền riêng tư</Title>
+      <Subtitle>Quản lý dữ liệu cá nhân và hoạt động của bạn.</Subtitle>
 
       <View style={styles.privacyCards}>
-        <View style={styles.smallCard}>
-          <Text style={styles.smallCardTitle}>Dữ liệu hồ sơ</Text>
-          <Text style={styles.smallCardText}>Thông tin cá nhân chỉ dùng để hoàn thiện trải nghiệm tuyển dụng.</Text>
-        </View>
-        <View style={styles.smallCard}>
-          <Text style={styles.smallCardTitle}>Dữ liệu hoạt động</Text>
-          <Text style={styles.smallCardText}>Hoạt động lưu việc và ứng tuyển giúp cá nhân hóa đề xuất.</Text>
-        </View>
-        <View style={styles.smallCard}>
-          <Text style={styles.smallCardTitle}>Quyền kiểm soát</Text>
-          <Text style={styles.smallCardText}>Bạn có thể cập nhật hoặc yêu cầu xóa dữ liệu khi cần.</Text>
-        </View>
+        <InfoCard
+          body="Thông tin cá nhân chỉ dùng để hoàn thiện trải nghiệm tuyển dụng."
+          title="Dữ liệu hồ sơ"
+        />
+        <InfoCard
+          body="Hoạt động lưu việc và ứng tuyển giúp cá nhân hóa đề xuất."
+          title="Dữ liệu hoạt động"
+        />
+        <InfoCard
+          body="Bạn có thể cập nhật hoặc yêu cầu xóa dữ liệu khi cần."
+          title="Quyền kiểm soát"
+        />
       </View>
 
       <Button onPress={() => goTo('/authentication/setup-account')}>Tiếp tục</Button>
     </Screen>
+  );
+}
+
+function InfoCard({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={styles.smallCard}>
+      <Text style={styles.smallCardTitle}>{title}</Text>
+      <Text style={styles.smallCardText}>{body}</Text>
+    </View>
   );
 }
 
@@ -405,7 +450,7 @@ export function HomeScreen() {
         <Ionicons color={colors.primary} name="briefcase" size={42} />
       </View>
       <Title style={styles.welcomeTitle}>DevHunt</Title>
-      <Body center>Giao diện tạm sau đăng nhập. Backend sẽ được nối ở bước tiếp theo.</Body>
+      <Subtitle center>Giao diện tạm sau đăng nhập. Backend sẽ được nối ở bước tiếp theo.</Subtitle>
       <View style={styles.welcomeButton}>
         <Button onPress={() => goTo('/authentication')}>Quay về bắt đầu</Button>
       </View>
@@ -423,17 +468,25 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    alignItems: 'center',
-    backgroundColor: 'transparent',
   },
   phoneFrame: {
+    alignSelf: 'center',
     width: '100%',
     maxWidth: 360,
-    minHeight: 780,
+    minHeight: '100%',
     paddingHorizontal: 24,
     paddingTop: 58,
-    paddingBottom: 72,
-    backgroundColor: 'transparent',
+    paddingBottom: 40,
+  },
+  phoneFrameCompact: {
+    paddingTop: 46,
+  },
+  phoneFrameWelcome: {
+    paddingTop: 52,
+  },
+  welcomeLayout: {
+    flex: 1,
+    minHeight: 680,
   },
   logo: {
     alignSelf: 'center',
@@ -441,14 +494,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 120,
     height: 120,
-    marginTop: 18,
+    marginTop: 26,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 28,
     backgroundColor: colors.soft,
   },
   logoText: {
-    color: colors.frame,
+    color: colors.text,
     fontSize: 16,
     fontWeight: '500',
   },
@@ -458,19 +511,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 30,
   },
+  compactTitle: {
+    fontSize: 22,
+    lineHeight: 28,
+  },
   welcomeTitle: {
-    marginTop: 46,
+    marginTop: 44,
     textAlign: 'center',
   },
   subtitle: {
-    marginTop: 4,
-    color: '#5C6B78',
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  body: {
-    marginTop: 24,
-    color: colors.frame,
+    marginTop: 8,
+    color: colors.muted,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -485,75 +536,40 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.primary,
   },
-  welcomeButton: {
-    marginTop: 200,
-    alignSelf: 'center',
-    width: 180,
+  buttonActive: {
+    backgroundColor: colors.primaryDark,
   },
   dangerButton: {
     backgroundColor: colors.danger,
-  },
-  dangerButtonActive: {
-    backgroundColor: '#DC2626',
   },
   secondaryButton: {
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.white,
   },
-  secondaryButtonActive: {
-    borderColor: colors.primary,
-    backgroundColor: '#E0F2FE',
-  },
   disabledButton: {
     backgroundColor: colors.disabled,
-  },
-  buttonActive: {
-    backgroundColor: '#0EA5E9',
   },
   buttonText: {
     color: colors.white,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   darkButtonText: {
     color: colors.ink,
   },
-  activeButtonText: {
-    color: colors.white,
-  },
   pressed: {
     opacity: 0.78,
   },
-  roleCards: {
-    gap: 26,
-    marginTop: 48,
+  welcomeButton: {
+    alignSelf: 'center',
+    width: 180,
+    marginTop: 'auto',
+    marginBottom: 96,
   },
-  card: {
-    minHeight: 168,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    borderWidth: 2,
-    borderColor: colors.line,
-    borderRadius: 14,
-    backgroundColor: colors.white,
-  },
-  cardTitle: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 24,
-  },
-  cardText: {
-    marginTop: 12,
-    maxWidth: 240,
-    color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  formLargeGap: {
+  loginForm: {
     gap: 18,
-    marginTop: 44,
+    marginTop: 46,
   },
   field: {
     gap: 6,
@@ -576,34 +592,34 @@ const styles = StyleSheet.create({
   forgotLink: {
     alignSelf: 'flex-end',
     marginTop: 12,
-    marginBottom: 36,
+    marginBottom: 34,
   },
   linkText: {
-    color: colors.frame,
+    color: colors.text,
     fontSize: 13,
     fontWeight: '500',
     lineHeight: 18,
   },
   dividerText: {
-    marginVertical: 32,
+    marginVertical: 24,
     color: colors.muted,
     fontSize: 13,
     lineHeight: 18,
     textAlign: 'center',
   },
   bottomLink: {
-    marginTop: 20,
     alignItems: 'center',
+    marginTop: 20,
   },
   registerFields: {
     gap: 6,
-    marginTop: 70,
+    marginTop: 60,
   },
   checks: {
     gap: 22,
     marginTop: 22,
-    marginBottom: 32,
-    paddingLeft: 25,
+    marginBottom: 30,
+    paddingLeft: 2,
   },
   checkRow: {
     flexDirection: 'row',
@@ -629,9 +645,51 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+  roleCards: {
+    gap: 26,
+    marginTop: 76,
+  },
+  roleCard: {
+    minHeight: 168,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    borderWidth: 2,
+    borderColor: colors.line,
+    borderRadius: 14,
+    backgroundColor: colors.white,
+  },
+  roleCardSelected: {
+    borderColor: colors.primary,
+    backgroundColor: '#F0F9FF',
+  },
+  roleIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    marginBottom: 18,
+    borderRadius: 22,
+    backgroundColor: '#E0F2FE',
+  },
+  roleIconSelected: {
+    backgroundColor: colors.primary,
+  },
+  cardTitle: {
+    color: colors.ink,
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 24,
+  },
+  cardText: {
+    marginTop: 10,
+    maxWidth: 244,
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
   forgotForm: {
     gap: 24,
-    marginTop: 96,
+    marginTop: 104,
   },
   avatar: {
     alignSelf: 'center',
@@ -639,31 +697,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 96,
     height: 96,
-    marginTop: 72,
+    marginTop: 74,
     borderRadius: 48,
     backgroundColor: colors.soft,
   },
   avatarText: {
+    marginTop: 2,
     color: colors.placeholder,
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   setupFields: {
     gap: 8,
-    marginTop: 34,
-    marginBottom: 48,
+    marginTop: 32,
+    marginBottom: 44,
   },
   otpHelper: {
-    marginTop: 40,
-    color: colors.frame,
+    marginTop: 42,
+    color: colors.text,
     fontSize: 13,
-    lineHeight: 17,
+    lineHeight: 18,
     textAlign: 'center',
   },
   otpRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 32,
+    marginTop: 40,
     marginBottom: 64,
   },
   otpBox: {
@@ -678,13 +737,14 @@ const styles = StyleSheet.create({
   },
   resetFields: {
     gap: 8,
-    marginTop: 54,
+    marginTop: 60,
   },
   infoCard: {
+    minHeight: 76,
     marginTop: 22,
     marginBottom: 46,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 14,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 14,
@@ -705,7 +765,7 @@ const styles = StyleSheet.create({
   termsBox: {
     gap: 24,
     minHeight: 330,
-    marginTop: 34,
+    marginTop: 42,
     marginBottom: 46,
     paddingHorizontal: 18,
     paddingVertical: 24,
@@ -721,8 +781,8 @@ const styles = StyleSheet.create({
   },
   privacyCards: {
     gap: 16,
-    marginTop: 50,
-    marginBottom: 70,
+    marginTop: 42,
+    marginBottom: 40,
   },
   smallCard: {
     minHeight: 72,
@@ -751,7 +811,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 96,
     height: 96,
-    marginTop: 92,
+    marginTop: 72,
     borderRadius: 48,
     backgroundColor: colors.white,
   },
